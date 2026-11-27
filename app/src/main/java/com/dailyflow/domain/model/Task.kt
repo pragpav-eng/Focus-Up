@@ -5,6 +5,19 @@ import java.time.Instant
 /** Basic task categories. Stored by name, so new ones can be added without a migration. */
 enum class TaskCategory { WORK, STUDY, HEALTH, PERSONAL, HOME, SHOPPING, FINANCE, OTHER }
 
+/** Coarse urgency shown on the limit screen: stored priorities 1-2 are HIGH, 3 MEDIUM, 4-5 LOW. */
+enum class PriorityLevel {
+    HIGH, MEDIUM, LOW;
+
+    companion object {
+        fun of(priority: Int): PriorityLevel = when {
+            priority <= 2 -> HIGH
+            priority == 3 -> MEDIUM
+            else -> LOW
+        }
+    }
+}
+
 /**
  * A to-do / note item. [priority] is 1..5 where 1 is the MOST important.
  * Lists show pending tasks first, ordered by priority, then by creation time.

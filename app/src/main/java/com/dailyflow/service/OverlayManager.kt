@@ -1,6 +1,10 @@
 package com.dailyflow.service
 
 import android.content.Context
+import android.graphics.ImageDecoder
+import android.graphics.drawable.Animatable
+import android.os.Build
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.provider.Settings
@@ -21,6 +25,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.dailyflow.BuildConfig
 import com.dailyflow.R
 import com.dailyflow.core.ui.formatMinutes
 import com.dailyflow.core.ui.formatShort
@@ -49,8 +54,18 @@ class OverlayManager @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val tasks = MutableStateFlow<List<Task>>(emptyList())
     private var tasksJob: Job? = null
+    private val reaction = MutableStateFlow<ReactionUi?>(null)
+    private var reactionJob: Job? = null
 
     val isShowing: Boolean get() = view != null
+
+    private companion object {
+        /** The bundled cat GIFs, in loop order (res/raw/cat_1.gif .. cat_9.gif). */
+        val REACTION_RES = intArrayOf(
+            R.raw.cat_1, R.raw.cat_2, R.raw.cat_3, R.raw.cat_4, R.raw.cat_5,
+            R.raw.cat_6, R.raw.cat_7, R.raw.cat_8, R.raw.cat_9,
+        )
+    }
 
     override fun show(reminder: Reminder, onAction: (ReminderAction) -> Unit): Boolean {
         if (view != null) {
@@ -62,6 +77,7 @@ class OverlayManager @Inject constructor(
             return false
         }
         val content = contentFor(reminder)
+        reaction.value = null
         val block = content is OverlayContent.Block
         val lifecycleOwner = OverlayLifecycleOwner()
         val handleAction: (ReminderAction) -> Unit = { action ->
@@ -74,8 +90,9 @@ class OverlayManager @Inject constructor(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 val pending by tasks.collectAsState()
+                val reactionState by reaction.collectAsState()
                 when (content) {
-                    is OverlayContent.Block -> BlockOverlayContent(content.model, pending, handleAction)
+                    is OverlayContent.Block -> BlockOverlayContent(content.model, pending, reactionState, handleAction)
                     is OverlayContent.RoutineCard -> ReminderOverlayContent(content.candidate, handleAction)
                     is OverlayContent.LimitWarning -> LimitWarningContent(content.title, content.detail, handleAction)
                 }
@@ -126,6 +143,29 @@ class OverlayManager @Inject constructor(
         }
     }
 
+    /** Decodes bundled cat GIF [index] and shows it. One at a time; any failure brings Continue Anyway back. */
+    override fun showReaction(index: Int) {
+        if (view == null || reactionJob?.isActive == true || this.reaction.value != null) return
+        this.reaction.value = ReactionUi.Loading
+        reactionJob = scope.launch {
+            this@OverlayManager.reaction.value = loadReaction(index)
+        }
+    }
+
+    private suspend fun loadReaction(index: Int): ReactionUi {
+        // Animated GIFs need ImageDecoder (Android 9+); on older versions let the user continue instead.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return ReactionUi.Failed
+        return try {
+            val drawable = withContext(Dispatchers.Default) {
+                ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, REACTION_RES[index % REACTION_RES.size]))
+            }
+            ReactionUi.Loaded(drawable)
+        } catch (e: Exception) {
+            DfLog.w(LogTags.OVERLAY, "Could not decode the reaction GIF", e)
+            ReactionUi.Failed
+        }
+    }
+
     /** Sends the user to the launcher. Android may refuse background activity starts; then the user uses the Home gesture. */
     private fun goHome() {
         try {
@@ -160,8 +200,11 @@ class OverlayManager @Inject constructor(
                     BlockModel(
                         header = context.getString(R.string.block_header),
                         title = r.title,
-                        description = r.description,
-                        detail = context.getString(R.string.overlay_schedule, r.scheduledTime.formatShort(), r.durationMinutes.formatMinutes()),
+                        message = r.description.ifBlank {
+                            context.getString(R.string.overlay_schedule, r.scheduledTime.formatShort(), r.durationMinutes.formatMinutes())
+                        },
+                        allowContinue = BuildConfig.ALLOW_CONTINUE_ANYWAY,
+                        limitBypass = false,
                         allowSnooze = true,
                     ),
                 )
@@ -170,13 +213,13 @@ class OverlayManager @Inject constructor(
             }
         }
         is Reminder.LimitExceeded -> {
-            val app = appLabel(reminder.limit.packageName)
             OverlayContent.Block(
                 BlockModel(
                     header = context.getString(R.string.limit_block_header),
-                    title = context.getString(R.string.limit_block_title, app),
-                    description = context.getString(R.string.limit_block_desc, reminder.usedMinutes, reminder.limit.dailyLimitMinutes),
-                    detail = context.getString(R.string.limit_block_detail),
+                    title = context.getString(R.string.limit_block_title),
+                    message = context.getString(R.string.limit_block_message),
+                    allowContinue = true,
+                    limitBypass = true,
                     allowSnooze = false,
                 ),
             )
@@ -206,6 +249,10 @@ class OverlayManager @Inject constructor(
         owner = null
         tasksJob?.cancel()
         tasksJob = null
+        reactionJob?.cancel()
+        reactionJob = null
+        (reaction.value as? ReactionUi.Loaded)?.let { (it.drawable as? Animatable)?.stop() }
+        reaction.value = null
         audioFocus.releaseSoon()
         DfLog.i(LogTags.OVERLAY, "Overlay removed")
     }

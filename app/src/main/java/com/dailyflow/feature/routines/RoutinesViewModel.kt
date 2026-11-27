@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dailyflow.core.ui.UiState
 import com.dailyflow.domain.model.Routine
 import com.dailyflow.domain.usecase.DeleteRoutineUseCase
+import com.dailyflow.domain.usecase.GetInstalledAppsUseCase
 import com.dailyflow.domain.usecase.ObserveRoutinesUseCase
 import com.dailyflow.domain.usecase.SaveRoutineUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,8 @@ data class RoutinesUiState(
     val list: UiState<List<Routine>> = UiState.Loading,
     /** One-shot message (e.g. a failed toggle) shown in a snackbar, then cleared via [RoutinesViewModel.messageShown]. */
     val userMessage: String? = null,
+    /** Package name -> app label, to show the associated apps by name (falls back to the package name). */
+    val appLabels: Map<String, String> = emptyMap(),
 )
 
 @HiltViewModel
@@ -29,16 +32,25 @@ class RoutinesViewModel @Inject constructor(
     observeRoutines: ObserveRoutinesUseCase,
     private val saveRoutine: SaveRoutineUseCase,
     private val deleteRoutine: DeleteRoutineUseCase,
+    getInstalledApps: GetInstalledAppsUseCase,
 ) : ViewModel() {
 
     private val message = MutableStateFlow<String?>(null)
+    private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    init {
+        viewModelScope.launch {
+            getInstalledApps().onSuccess { apps -> labels.value = apps.associate { it.packageName to it.label } }
+        }
+    }
 
     val uiState: StateFlow<RoutinesUiState> = combine(
         observeRoutines()
             .map<List<Routine>, UiState<List<Routine>>> { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
             .catch { emit(UiState.Error(it.message ?: "Could not load routines.")) },
         message,
-    ) { list, msg -> RoutinesUiState(list, msg) }
+        labels,
+    ) { list, msg, names -> RoutinesUiState(list, msg, names) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoutinesUiState())
 
     fun setEnabled(routine: Routine, enabled: Boolean) {

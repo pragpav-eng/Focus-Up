@@ -135,9 +135,8 @@
     <string name="diag_empty">The log is empty.</string>
 
     <string name="block_header">TIME TO FOCUS</string>
-    <string name="block_go_home">Go to home screen</string>
-    <string name="block_continue">Continue anyway</string>
-    <string name="block_continue_wait">Continue anyway (%1$d)</string>
+    <string name="block_go_home">Go to Home Screen</string>
+    <string name="block_continue">Continue Anyway</string>
     <string name="block_remind_later">Remind me in 10 minutes</string>
     <string name="field_block">Full-screen block</string>
     <string name="field_block_help">Cover the app with a full-screen reminder instead of a small card. You can go home or snooze it for 10 minutes. Development builds also have a Continue anyway button. Focus Up never closes or controls the other app.</string>
@@ -169,12 +168,10 @@
     <string name="home_tasks">Tasks</string>
     <string name="home_new_task">New task</string>
     <string name="home_no_tasks">No pending tasks. Nice and clear.</string>
-    <string name="block_tasks_header">YOUR TASKS</string>
-    <string name="block_tasks_empty">No tasks yet. Add one in Focus Up.</string>
-    <string name="limit_block_header">DAILY LIMIT REACHED</string>
-    <string name="limit_block_title">%1$s is done for today</string>
-    <string name="limit_block_desc">You\'ve used %1$d of %2$d min today.</string>
-    <string name="limit_block_detail">Your limit resets at midnight.</string>
+    <string name="block_tasks_empty">No tasks waiting. Add something important to your day.</string>
+    <string name="limit_block_header">FOCUS UP</string>
+    <string name="limit_block_title">REACHED LIMIT</string>
+    <string name="limit_block_message">Go and do your task.</string>
     <string name="limit_warn_header">HEADS UP</string>
     <string name="limit_warn_title">%1$s: %2$d of %3$d min used</string>
     <string name="limit_warn_detail">You\'ve reached %1$d%% of today\'s limit. %2$d min left.</string>
@@ -182,4 +179,45 @@
     <string name="limit_usage">%1$d of %2$d min used today</string>
     <string name="limits_need_access">Limits need Usage access and Display over other apps. Until they are on, nothing is tracked or blocked.</string>
     <string name="limits_need_access_action">Open Settings</string>
+
+    <!-- Limits + Routines combined screen -->
+    <string name="wellbeing_subtitle">Limits and routines for healthier screen time</string>
+    <string name="tab_limits">App Limits</string>
+    <string name="tab_routines">Routines</string>
+    <string name="limit_remaining">%1$s left today</string>
+    <string name="limit_exceeded">Limit reached</string>
+    <string name="limit_disabled">Paused</string>
+    <string name="routine_active">Active</string>
+    <string name="routine_inactive">Inactive</string>
+    <string name="routine_apps_more">%1$s +%2$d more</string>
+
+    <!-- Permissions onboarding -->
+    <string name="onb_title">Let\'s get you set up</string>
+    <string name="onb_subtitle">Focus Up needs a few permissions to keep you on track. Everything stays on your device.</string>
+    <string name="onb_status_granted">Allowed</string>
+    <string name="onb_status_not_granted">Not allowed yet</string>
+    <string name="onb_action_allow">Allow</string>
+    <string name="onb_action_open_settings">Open settings</string>
+    <string name="onb_action_retry">Try again</string>
+    <string name="onb_continue">Continue</string>
+    <string name="onb_skip">Skip for now</string>
+    <string name="onb_skip_hint">You can allow these any time from Settings. Without Usage access and Display over other apps, reminders and limits will not work.</string>
+    <string name="onb_denied_hint">Not allowed yet. %1$s</string>
+    <string name="onb_usage_why">Lets Focus Up see which app is open, so it can match your routines and daily limits. Nothing leaves your device.</string>
+    <string name="onb_usage_impact">Without it, usage is not tracked and limits cannot work.</string>
+    <string name="onb_overlay_why">Lets the gentle reminder card appear on top of the app you opened.</string>
+    <string name="onb_overlay_impact">Without it, no reminder can be shown.</string>
+    <string name="onb_notif_why">Shows a small notification while Focus Up is watching, and tells you if Android pauses it.</string>
+    <string name="onb_notif_impact">Without it, you will not see monitoring status.</string>
+    <string name="onb_exact_why">Starts routines at the exact minute instead of a few minutes late.</string>
+    <string name="onb_exact_impact">Without it, short routines may start late.</string>
+
+    <!-- Settings: compact permissions section -->
+    <string name="perm_section_title">Permissions &amp; Access</string>
+    <string name="perm_manage">Manage</string>
+    <string name="perm_not_granted">Not granted</string>
+    <string name="priority_high">HIGH</string>
+    <string name="priority_medium">MEDIUM</string>
+    <string name="priority_low">LOW</string>
+    <string name="reaction_failed">The cat is taking a nap. You can continue.</string>
 </resources>

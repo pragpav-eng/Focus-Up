@@ -33,6 +33,12 @@ abstract class RepositoryModule {
     abstract fun bindLimitNoticeRepository(impl: com.dailyflow.data.repository.LimitNoticeRepositoryImpl): com.dailyflow.domain.repository.LimitNoticeRepository
 
     @Binds @Singleton
+    abstract fun bindOnboardingRepository(impl: com.dailyflow.data.repository.OnboardingRepositoryImpl): com.dailyflow.domain.repository.OnboardingRepository
+
+    @Binds @Singleton
+    abstract fun bindBypassRepository(impl: com.dailyflow.data.repository.BypassRepositoryImpl): com.dailyflow.domain.repository.BypassRepository
+
+    @Binds @Singleton
     abstract fun bindInstalledAppsRepository(impl: InstalledAppsRepositoryImpl): InstalledAppsRepository
 
     @Binds @Singleton

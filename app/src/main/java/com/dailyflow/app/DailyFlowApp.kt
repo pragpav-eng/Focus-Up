@@ -15,11 +15,28 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dailyflow.app.navigation.DailyFlowNavHost
+import com.dailyflow.app.navigation.Routes
 import com.dailyflow.app.navigation.TopLevelDestination
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dailyflow.feature.onboarding.OnboardingViewModel
 import com.dailyflow.app.navigation.navigateToTopLevel
 
 @Composable
-fun DailyFlowApp() {
+fun DailyFlowApp(onboarding: OnboardingViewModel = hiltViewModel()) {
+    // The stored onboarding flag decides the start destination; hold on a blank background for the instant it takes to read.
+    val completed by onboarding.completed.collectAsStateWithLifecycle()
+    val done = completed
+    if (done == null) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    // Fixed at first composition: finishing onboarding navigates explicitly, and later launches skip it entirely.
+    val startDestination = remember { if (done) TopLevelDestination.Home.route else Routes.ONBOARDING }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -44,6 +61,6 @@ fun DailyFlowApp() {
             }
         },
     ) { innerPadding ->
-        DailyFlowNavHost(navController, Modifier.padding(innerPadding))
+        DailyFlowNavHost(navController, startDestination, Modifier.padding(innerPadding))
     }
 }

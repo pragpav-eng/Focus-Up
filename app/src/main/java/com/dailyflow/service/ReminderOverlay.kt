@@ -22,14 +22,25 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.Drawable
+import android.widget.ImageView
 import com.dailyflow.BuildConfig
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.dailyflow.core.designsystem.ElectricViolet
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -89,109 +100,152 @@ fun ReminderOverlayContent(candidate: ReminderCandidate, onAction: (ReminderActi
 }
 
 /**
- * Full-screen "time to focus" cover. Strict by design: go to the home screen or snooze it for 10 minutes.
- * Development builds (BuildConfig.ALLOW_CONTINUE_ANYWAY) also show "Continue anyway" after a 10 s countdown;
- * it only hides the block for the current visit, the blockade returns when the app is reopened.
+ * Full-screen black cover for an exhausted app limit (and routine block mode): header, title, message,
+ * the pending tasks by priority, then "Continue anyway" (dismisses for this visit only; the limit is not
+ * changed) and "Go to Home Screen". The app underneath is never touched, closed or controlled.
  */
 @Composable
-fun BlockOverlayContent(model: BlockModel, tasks: List<Task>, onAction: (ReminderAction) -> Unit) {
+fun BlockOverlayContent(
+    model: BlockModel,
+    tasks: List<Task>,
+    reaction: ReactionUi?,
+    onAction: (ReminderAction) -> Unit,
+) {
     DailyFlowTheme {
-        var secondsLeft by remember { mutableIntStateOf(CONTINUE_DELAY_SECONDS) }
-        LaunchedEffect(Unit) {
-            while (secondsLeft > 0) {
-                delay(1_000)
-                secondsLeft--
-            }
-        }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primary) {
+        Surface(
+            Modifier.fillMaxSize(),
+            color = OverlayBlack,
+            contentColor = Color.White,
+        ) {
+            // safeDrawing keeps content clear of the status bar, cut-outs and the gesture/nav bar.
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 48.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
-                Text(model.header, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
-                Text(
-                    model.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = Spacing.sm),
-                )
-                if (model.description.isNotBlank()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(
-                        model.description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        model.header,
+                        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 4.sp),
+                        color = Color.White.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = Spacing.sm),
                     )
-                }
-                Text(
-                    model.detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.md),
-                )
-                if (tasks.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.block_tasks_header),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.align(Alignment.Start).padding(bottom = Spacing.sm),
+                        model.title,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = Spacing.md),
                     )
-                    GlassTaskList(tasks)
-                } else {
                     Text(
-                        stringResource(R.string.block_tasks_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        model.message,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.xl),
                     )
-                }
-                Spacer(Modifier.height(Spacing.lg))
-                Button(
-                    onClick = { onAction(ReminderAction.GO_HOME) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                    ),
-                ) { Text(stringResource(R.string.block_go_home)) }
-                if (model.allowSnooze) {
-                    OutlinedButton(
-                        onClick = { onAction(ReminderAction.REMIND_LATER) },
-                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
-                    ) { Text(stringResource(R.string.block_remind_later)) }
-                }
-                if (BuildConfig.ALLOW_CONTINUE_ANYWAY) {
-                    TextButton(
-                        onClick = { onAction(ReminderAction.DISMISS) },
-                        enabled = secondsLeft == 0,
-                        modifier = Modifier.padding(top = Spacing.sm),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
-                        ),
-                    ) {
+                    if (reaction != null) {
+                        ReactionPanel(reaction)
+                        Spacer(Modifier.height(Spacing.md))
+                    }
+                    if (tasks.isNotEmpty()) {
+                        GlassTaskList(tasks)
+                    } else {
                         Text(
-                            if (secondsLeft > 0) stringResource(R.string.block_continue_wait, secondsLeft)
-                            else stringResource(R.string.block_continue),
+                            stringResource(R.string.block_tasks_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center,
                         )
                     }
+                }
+                Spacer(Modifier.height(Spacing.md))
+                // With a reaction GIF (free bypass already used) there is no Continue Anyway; only a failed GIF
+                // brings it back, so a broken download can never trap the user.
+                if (model.allowContinue && continueVisible(reaction)) {
+                    Button(
+                        onClick = { onAction(if (model.limitBypass) ReminderAction.CONTINUE_ANYWAY else ReminderAction.DISMISS) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ElectricViolet,
+                            contentColor = Color.White,
+                        ),
+                    ) { Text(stringResource(R.string.block_continue)) }
+                }
+                OutlinedButton(
+                    onClick = { onAction(ReminderAction.GO_HOME) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = Spacing.sm),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                ) { Text(stringResource(R.string.block_go_home)) }
+                if (model.allowSnooze) {
+                    TextButton(
+                        onClick = { onAction(ReminderAction.REMIND_LATER) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.7f)),
+                    ) { Text(stringResource(R.string.block_remind_later)) }
                 }
             }
         }
     }
 }
 
-private const val CONTINUE_DELAY_SECONDS = 10
+private val OverlayBlack = Color(0xFF080808)
+
+private val REACTION_HEIGHT = 300.dp
+
+/** State of the cat GIF shown once the free "Continue Anyway" has been used. */
+sealed interface ReactionUi {
+    data object Loading : ReactionUi
+    data class Loaded(val drawable: Drawable) : ReactionUi
+    /** The GIF could not be decoded (or Android < 9): Continue Anyway is offered so the user is never trapped. */
+    data object Failed : ReactionUi
+}
+
+/** "Continue Anyway" is shown only without a reaction (the one free bypass), or if the GIF could not be loaded. */
+internal fun continueVisible(reaction: ReactionUi?): Boolean = reaction == null || reaction == ReactionUi.Failed
+
+@Composable
+private fun ReactionPanel(reaction: ReactionUi) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().height(REACTION_HEIGHT).clip(RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (reaction) {
+                ReactionUi.Loading -> CircularProgressIndicator(Modifier.size(28.dp), color = ElectricViolet)
+                ReactionUi.Failed -> Text(
+                    stringResource(R.string.reaction_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                )
+                is ReactionUi.Loaded -> AndroidView(
+                    factory = { ctx ->
+                        ImageView(ctx).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setImageDrawable(reaction.drawable)
+                            (reaction.drawable as? Animatable)?.start()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(REACTION_HEIGHT),
+                )
+            }
+        }
+    }
+}
 
 /** Texts of the full-screen block; built by the overlay manager so routines and app limits share one screen. */
 data class BlockModel(
     val header: String,
     val title: String,
-    val description: String,
-    val detail: String,
+    val message: String,
+    /** "Continue anyway": always offered for an exhausted app limit; routine blocks follow the build flavour. */
+    val allowContinue: Boolean,
+    /** True for an exhausted app limit: "Continue Anyway" goes through the bypass rules (free first time, then a reaction GIF). */
+    val limitBypass: Boolean,
     /** "Remind me in 10 minutes": offered for routines, not for an exhausted app limit. */
     val allowSnooze: Boolean,
 )

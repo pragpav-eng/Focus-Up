@@ -24,6 +24,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.dailyflow.core.ui.AccessKind
+import com.dailyflow.domain.model.MonitoringReadiness
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,8 +49,6 @@ import com.dailyflow.core.ui.SystemSettings
 import com.dailyflow.service.DfLog
 import kotlinx.coroutines.launch
 
-private enum class Importance { Required, Recommended, Optional }
-
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,7 +63,10 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refresh() }
     LaunchedEffect(openFailed) { if (openFailed) { snackbar.showSnackbar(failedText); openFailed = false } }
 
+    // After one denial Android may show no dialog again, so the next tap goes to the app's notification settings.
+    var notifDenied by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notifDenied = !it
         viewModel.refresh()
     }
     fun open(ok: Boolean) { if (!ok) openFailed = true }
@@ -80,27 +84,13 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             ) {
                 item { StatusCard(r.canMonitor, state.monitoringRunning) }
                 item {
-                    AccessCard(
-                        stringResource(R.string.access_usage_title), stringResource(R.string.access_usage_text),
-                        r.usageAccess, Importance.Required, stringResource(R.string.access_open_settings),
-                    ) { open(SystemSettings.launchUsageAccess(context)) }
-                }
-                item {
-                    AccessCard(
-                        stringResource(R.string.access_overlay_title), stringResource(R.string.access_overlay_text),
-                        r.overlay, Importance.Required, stringResource(R.string.access_open_settings),
-                    ) { open(SystemSettings.launch(context, SystemSettings.overlay(context))) }
-                }
-                item {
-                    AccessCard(
-                        stringResource(R.string.access_notif_title), stringResource(R.string.access_notif_text),
-                        r.notifications, Importance.Recommended, stringResource(R.string.access_allow),
-                    ) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            // If the user already denied twice, the system shows no dialog; fall back to app settings.
+                    PermissionsSection(r) { kind ->
+                        if (kind == AccessKind.Notifications && !kind.isGranted(r) &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifDenied
+                        ) {
                             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else {
-                            open(SystemSettings.launch(context, SystemSettings.appNotifications(context)))
+                            open(kind.openSystemSettings(context))
                         }
                     }
                 }
@@ -119,14 +109,6 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                             stringResource(R.string.diag_clear) to { DfLog.clear(context) },
                         ),
                     )
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    item {
-                        AccessCard(
-                            stringResource(R.string.access_exact_title), stringResource(R.string.access_exact_text),
-                            r.exactAlarms, Importance.Recommended, stringResource(R.string.access_open_settings),
-                        ) { open(SystemSettings.launch(context, SystemSettings.exactAlarm(context))) }
-                    }
                 }
             }
         }
@@ -154,36 +136,28 @@ private fun StatusCard(canMonitor: Boolean, running: Boolean) {
     }
 }
 
+/** Compact status list. The full explanation lives in first-launch onboarding; here users only re-open system screens. */
 @Composable
-private fun AccessCard(
-    title: String,
-    description: String,
-    granted: Boolean,
-    importance: Importance,
-    actionLabel: String,
-    onAction: () -> Unit,
-) {
+private fun PermissionsSection(readiness: MonitoringReadiness, onManage: (AccessKind) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                val label = when {
-                    granted -> stringResource(R.string.access_granted)
-                    importance == Importance.Required -> stringResource(R.string.access_required)
-                    importance == Importance.Recommended -> stringResource(R.string.access_recommended)
-                    else -> stringResource(R.string.access_optional)
+            Text(stringResource(R.string.perm_section_title), style = MaterialTheme.typography.titleMedium)
+            AccessKind.applicableEntries.forEach { kind ->
+                val granted = kind.isGranted(readiness)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(kind.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                        Text(stringResource(kind.title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(if (granted) R.string.access_granted else R.string.perm_not_granted),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (granted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(onClick = { onManage(kind) }) {
+                        Text(stringResource(if (granted) R.string.perm_manage else R.string.access_allow))
+                    }
                 }
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (granted) MaterialTheme.colorScheme.secondary
-                    else if (importance == Importance.Required) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!granted) {
-                Button(onClick = onAction, modifier = Modifier.padding(top = Spacing.sm)) { Text(actionLabel) }
             }
         }
     }

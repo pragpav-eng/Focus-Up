@@ -142,6 +142,9 @@ class FakePresenter(var canShow: Boolean = true) : ReminderPresenter {
         current = reminder; reminders += reminder; callback = onAction
         return true
     }
+    /** Reactions the engine asked to show, in order. */
+    val reactions = mutableListOf<Int>()
+    override fun showReaction(index: Int) { reactions += index }
     override fun hide() { if (current != null) hideCount++; current = null; callback = null }
     fun tap(action: ReminderAction) = callback!!.invoke(action)
 }
@@ -154,6 +157,16 @@ class FakeUsageRepository : UsageRepository {
         queries++
         return packages.associateWith { millis[it] ?: 0L }
     }
+}
+
+class FakeBypassRepository : com.dailyflow.domain.repository.BypassRepository {
+    val states = mutableMapOf<Pair<String, Long>, com.dailyflow.domain.model.BypassState>()
+    var last: Int? = null
+    override suspend fun state(packageName: String, epochDay: Long) =
+        states[packageName to epochDay] ?: com.dailyflow.domain.model.BypassState()
+    override suspend fun save(packageName: String, epochDay: Long, state: com.dailyflow.domain.model.BypassState) { states[packageName to epochDay] = state }
+    override suspend fun lastReaction() = last
+    override suspend fun saveLastReaction(index: Int) { last = index }
 }
 
 class FakeLimitNoticeRepository : LimitNoticeRepository {
@@ -177,4 +190,10 @@ class FakeTaskRepository : TaskRepository {
         tasks.value = tasks.value.map { if (it.id == id) it.copy(done = done) else it }
     }
     override suspend fun deleteTask(id: Long) { tasks.value = tasks.value.filterNot { it.id == id } }
+}
+
+class FakeOnboardingRepository(initial: Boolean = false) : com.dailyflow.domain.repository.OnboardingRepository {
+    val flag = kotlinx.coroutines.flow.MutableStateFlow(initial)
+    override val completed: kotlinx.coroutines.flow.Flow<Boolean> = flag
+    override suspend fun markCompleted() { flag.value = true }
 }

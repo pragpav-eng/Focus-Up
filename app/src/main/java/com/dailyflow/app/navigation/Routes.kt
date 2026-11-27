@@ -8,6 +8,7 @@ object Routes {
     const val NEW_ID = -1L
 
     const val ROUTINE_EDIT = "routine_edit?$ARG_ROUTINE_ID={$ARG_ROUTINE_ID}"
+    const val ONBOARDING = "onboarding"
     const val TASKS = "tasks"
     const val TASK_EDIT = "task_edit?$ARG_TASK_ID={$ARG_TASK_ID}"
     const val APP_LIMIT_EDIT = "app_limit_edit?$ARG_LIMIT_ID={$ARG_LIMIT_ID}"

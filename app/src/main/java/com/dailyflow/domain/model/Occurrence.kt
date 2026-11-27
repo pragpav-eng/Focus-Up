@@ -19,4 +19,5 @@ data class ReminderCandidate(
 )
 
 /** GO_HOME: the user chose to leave the app from the full-screen block (counts as acting on the reminder). */
-enum class ReminderAction { START_TASK, REMIND_LATER, DISMISS, GO_HOME }
+/** CONTINUE_ANYWAY is the user's tap on an exhausted app limit; DISMISS then closes the overlay (after any reaction GIF). */
+enum class ReminderAction { START_TASK, REMIND_LATER, DISMISS, GO_HOME, CONTINUE_ANYWAY }

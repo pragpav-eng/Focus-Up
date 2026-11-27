@@ -2,9 +2,11 @@ package com.dailyflow.feature
 
 import com.dailyflow.core.ui.UiState
 import com.dailyflow.domain.usecase.DeleteRoutineUseCase
+import com.dailyflow.domain.usecase.GetInstalledAppsUseCase
 import com.dailyflow.domain.usecase.ObserveRoutinesUseCase
 import com.dailyflow.domain.usecase.SaveRoutineUseCase
 import com.dailyflow.feature.routines.RoutinesViewModel
+import com.dailyflow.testing.FakeInstalledAppsRepository
 import com.dailyflow.testing.FakeRoutineRepository
 import com.dailyflow.testing.MainDispatcherRule
 import com.dailyflow.testing.keepActive
@@ -22,7 +24,7 @@ class RoutinesViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
     private val repo = FakeRoutineRepository()
 
-    private fun vm() = RoutinesViewModel(ObserveRoutinesUseCase(repo), SaveRoutineUseCase(repo), DeleteRoutineUseCase(repo))
+    private fun vm() = RoutinesViewModel(ObserveRoutinesUseCase(repo), SaveRoutineUseCase(repo), DeleteRoutineUseCase(repo), GetInstalledAppsUseCase(FakeInstalledAppsRepository()))
 
     @Test fun `no routines yields Empty then Content once one exists`() = runTest {
         val vm = vm().also { keepActive(it.uiState) }

@@ -76,7 +76,7 @@ class RecordReminderUseCase @Inject constructor(
             ReminderAction.REMIND_LATER -> record(c, ExecutionStatus.SNOOZED, snoozedUntil = clock.instant().plus(SNOOZE))
             // Go home / Dismiss / Continue anyway only hide it for this visit. The blockade keeps running and
             // returns when the app is reopened, until ReminderPolicy.BLOCKADE after the first alert.
-            ReminderAction.GO_HOME, ReminderAction.DISMISS -> Unit
+            ReminderAction.GO_HOME, ReminderAction.DISMISS, ReminderAction.CONTINUE_ANYWAY -> Unit
         }
     }
 

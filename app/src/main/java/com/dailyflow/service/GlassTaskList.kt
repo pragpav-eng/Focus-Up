@@ -1,7 +1,6 @@
 package com.dailyflow.service
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +28,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dailyflow.R
 import com.dailyflow.domain.model.Task
-import com.dailyflow.feature.tasks.labelRes
+import com.dailyflow.core.designsystem.DeepPlum
+import com.dailyflow.core.designsystem.MutedSage
+import com.dailyflow.core.designsystem.SoftCoral
+import com.dailyflow.domain.model.PriorityLevel
 
 /** Geometry of the task panel: a fixed-height window onto the list. */
 object GlassListSpec {
@@ -48,18 +50,28 @@ object GlassListSpec {
     }
 }
 
+/** Muted warm yellow for MEDIUM priority (no brand colour fits; kept soft so it is not neon). */
+private val MutedYellow = Color(0xFFE3C878)
+
+private fun PriorityLevel.color(): Color = when (this) {
+    PriorityLevel.HIGH -> SoftCoral
+    PriorityLevel.MEDIUM -> MutedYellow
+    PriorityLevel.LOW -> MutedSage
+}
+
+private fun PriorityLevel.labelRes(): Int = when (this) {
+    PriorityLevel.HIGH -> R.string.priority_high
+    PriorityLevel.MEDIUM -> R.string.priority_medium
+    PriorityLevel.LOW -> R.string.priority_low
+}
+
 /**
- * The pending tasks, most important first, as frosted-glass rows: no card behind the list, only a
- * translucent sheen and a light edge per row, tinted by the screen's foreground colour so it works in
- * light and dark. When there are more than three, the panel scrolls and fades out at the bottom edge.
- *
- * (A true see-through blur of the app underneath is not possible here: the block screen is opaque by
- * design, and Compose cannot blur what is behind its own window.)
+ * The pending tasks as minimal numbered rows on the black limit screen. [tasks] must already be in
+ * display order (HIGH first). More than three scroll, with the next row peeking and fading at the bottom.
  */
 @Composable
 fun GlassTaskList(tasks: List<Task>, modifier: Modifier = Modifier) {
-    val tint = MaterialTheme.colorScheme.onPrimary
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     val scrolls = tasks.size > GlassListSpec.FullRows
     LazyColumn(
         modifier = modifier
@@ -69,7 +81,6 @@ fun GlassTaskList(tasks: List<Task>, modifier: Modifier = Modifier) {
             .drawWithContent {
                 drawContent()
                 if (scrolls) {
-                    // Soft fade of the peeking row at the bottom edge.
                     drawRect(
                         brush = Brush.verticalGradient(0f to Color.Black, 0.78f to Color.Black, 1f to Color.Transparent),
                         blendMode = BlendMode.DstIn,
@@ -79,36 +90,24 @@ fun GlassTaskList(tasks: List<Task>, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(GlassListSpec.Gap),
         userScrollEnabled = scrolls,
     ) {
-        items(tasks, key = { it.id }) { task ->
+        itemsIndexed(tasks, key = { _, t -> t.id }) { index, task ->
+            val level = PriorityLevel.of(task.priority)
             Row(
                 Modifier
                     .fillMaxWidth()
                     .height(GlassListSpec.RowHeight)
                     .clip(shape)
-                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.07f))))
-                    .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.12f))), shape)
-                    .padding(horizontal = 14.dp),
+                    .background(DeepPlum)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                Text("${index + 1}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.5f))
                 Text(
-                    stringResource(R.string.task_priority_short, task.priority),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tint,
-                    modifier = Modifier
-                        .border(1.dp, tint.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    task.title, style = MaterialTheme.typography.titleMedium, color = Color.White,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        task.title, style = MaterialTheme.typography.titleMedium, color = tint,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        stringResource(task.category.labelRes()),
-                        style = MaterialTheme.typography.labelMedium, color = tint.copy(alpha = 0.75f),
-                    )
-                }
+                Text(stringResource(level.labelRes()), style = MaterialTheme.typography.labelMedium, color = level.color())
             }
         }
     }

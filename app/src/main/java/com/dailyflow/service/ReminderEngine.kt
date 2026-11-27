@@ -4,6 +4,7 @@ import com.dailyflow.domain.model.Reminder
 import com.dailyflow.domain.model.ReminderAction
 import com.dailyflow.domain.usecase.EvaluateLimitReminderUseCase
 import com.dailyflow.domain.usecase.EvaluateReminderUseCase
+import com.dailyflow.domain.usecase.LimitBypassUseCase
 import com.dailyflow.domain.usecase.RecordReminderUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -20,6 +21,9 @@ interface ReminderPresenter {
     /** Shows the reminder; returns false if it cannot or must not be shown (no permission, already showing). */
     fun show(reminder: Reminder, onAction: (ReminderAction) -> Unit): Boolean
     fun hide()
+
+    /** Shows the bundled cat GIF number [index] (0-based) above the tasks of the visible limit overlay. */
+    fun showReaction(index: Int)
 }
 
 /**
@@ -28,7 +32,8 @@ interface ReminderPresenter {
  * serialises show/record and prevents duplicate popups.
  *
  * What can be shown for the app in front, in priority order:
- *  1. app limit EXCEEDED  -> full-screen block, every time the app is opened until midnight
+ *  1. app limit EXCEEDED  -> full-screen block, every time the app is opened until midnight, except during
+ *     the 1-minute cooldown that every "Continue Anyway" starts (persisted, see [LimitBypassUseCase])
  *  2. a routine reminder  -> card or block (see RoutineReminder rules)
  *  3. app limit WARNING   -> small card, once per day
  */
@@ -37,6 +42,7 @@ class ReminderEngine @Inject constructor(
     private val record: RecordReminderUseCase,
     private val limits: EvaluateLimitReminderUseCase,
     private val clock: Clock,
+    private val bypass: LimitBypassUseCase,
 ) {
     private sealed interface Event {
         data class Foreground(val packageName: String?) : Event
@@ -62,7 +68,7 @@ class ReminderEngine @Inject constructor(
 
         suspend fun nextReminder(app: String): Reminder? {
             val status = limits.status(app)
-            return status?.let { limits.exceeded(it) }
+            return status?.let { limits.exceeded(it) }?.takeUnless { bypass.isCoolingDown(app) }
                 ?: evaluate(app)?.let { Reminder.ForRoutine(it) }
                 ?: status?.let { limits.warning(it) }
         }
@@ -96,7 +102,10 @@ class ReminderEngine @Inject constructor(
                 when (reminder) {
                     is Reminder.ForRoutine -> record.shown(reminder.candidate)
                     is Reminder.LimitWarning -> limits.markWarned(reminder)
-                    is Reminder.LimitExceeded -> Unit // stateless: usage >= limit decides, every time
+                    is Reminder.LimitExceeded -> {
+                        // Free bypass already used today: this overlay comes with a cat GIF and without Continue Anyway.
+                        if (bypass.freeBypassUsed(reminder.limit.packageName)) presenter.showReaction(bypass.nextReaction())
+                    }
                 }
             } else {
                 DfLog.w(LogTags.ENGINE, "Reminder ${reminder.describe()} could not be shown; will retry")
@@ -117,11 +126,23 @@ class ReminderEngine @Inject constructor(
                         }
                         Event.Tick -> Unit
                         is Event.UserAction -> if (event.reminder == shown) {
-                            DfLog.i(LogTags.ENGINE, "User action ${event.action} on ${event.reminder.describe()}")
-                            (event.reminder as? Reminder.ForRoutine)?.let { record.action(it.candidate, event.action) }
-                            if (event.action == ReminderAction.GO_HOME || event.action == ReminderAction.DISMISS) suppressedApp = currentApp
-                            presenter.hide()
-                            shown = null
+                            val r = event.reminder
+                            DfLog.i(LogTags.ENGINE, "User action ${event.action} on ${r.describe()}")
+                            if (event.action == ReminderAction.CONTINUE_ANYWAY && r is Reminder.LimitExceeded) {
+                                // Starts the persisted 1-minute cooldown, so the block stays away even if the user
+                                // switches apps or the service restarts. `shown` is cleared at once, so a double tap is ignored.
+                                bypass.register(r.limit.packageName)
+                                presenter.hide()
+                                shown = null
+                            } else {
+                                (r as? Reminder.ForRoutine)?.let { record.action(it.candidate, event.action) }
+                                // An exhausted limit is held back by its cooldown, not by "ignore this app until it changes".
+                                val leaveAlone = event.action == ReminderAction.GO_HOME ||
+                                    (event.action == ReminderAction.DISMISS && r !is Reminder.LimitExceeded)
+                                if (leaveAlone) suppressedApp = currentApp
+                                presenter.hide()
+                                shown = null
+                            }
                         }
                     }
                     reconcile()
