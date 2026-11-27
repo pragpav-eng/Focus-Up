@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Focus Up</string>
+    <string name="app_tagline">A little attitude. A lot of productivity.</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_routines">Routines</string>
+    <string name="nav_app_limits">App Limits</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="error_title">Something went wrong</string>
+
+    <string name="home_subtitle">@string/app_tagline</string>
+
+    <string name="routines_subtitle">Build habits around your day</string>
+    <string name="routines_empty_title">No routines yet</string>
+    <string name="routines_empty_message">Routines you create will appear here.</string>
+
+    <string name="limits_subtitle">Set daily time limits for apps</string>
+    <string name="limits_empty_title">No app limits yet</string>
+    <string name="limits_empty_message">Limits you set for your apps will appear here.</string>
+
+    <string name="reports_subtitle">Understand your usage</string>
+    <string name="reports_empty_title">No usage data yet</string>
+    <string name="reports_empty_message">Usage reports will appear once app monitoring is enabled.</string>
+
+    <string name="settings_subtitle">Permissions and preferences</string>
+    
+    <!-- Phase 2 -->
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_back">Back</string>
+    <string name="every_day">Every day</string>
+    <plurals name="apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+
+    <string name="routines_add">Add routine</string>
+    <string name="routine_new_title">New routine</string>
+    <string name="routine_edit_title">Edit routine</string>
+    <string name="routine_delete_title">Delete routine?</string>
+    <string name="routine_delete_message">\"%1$s\" will be permanently deleted.</string>
+    <string name="routine_choose_apps">Choose apps</string>
+    <string name="field_title">Title</string>
+    <string name="field_description">Description (optional)</string>
+    <string name="field_time">Time: %1$s</string>
+    <string name="field_duration">Duration (minutes)</string>
+    <string name="field_repeat">Repeat on</string>
+    <string name="field_enabled">Enabled</string>
+    <string name="field_apps">Apps</string>
+    <string name="error_title_required">Title is required</string>
+    <string name="error_duration_invalid">Enter a duration from 1 to 1440 minutes</string>
+    <string name="error_days_required">Select at least one day</string>
+
+    <string name="limits_add">Add limit</string>
+    <string name="limit_new_title">New app limit</string>
+    <string name="limit_edit_title">Edit app limit</string>
+    <string name="limit_delete_title">Delete limit?</string>
+    <string name="limit_delete_message">The limit for \"%1$s\" will be permanently deleted.</string>
+    <string name="limit_choose_app">Choose an app</string>
+    <string name="limit_summary">%1$s per day · warn at %2$d%%</string>
+    <string name="field_app">App</string>
+    <string name="field_daily_limit">Daily limit (minutes)</string>
+    <string name="field_warning">Warn at %1$d%% of the limit</string>
+    <string name="error_app_required">Choose an app</string>
+    <string name="error_limit_invalid">Enter a limit from 1 to 1440 minutes</string>
+
+    <string name="picker_title_single">Choose an app</string>
+    <string name="picker_title_multi">Choose apps</string>
+    <string name="picker_search">Search apps</string>
+    <string name="picker_done">Done · %1$d</string>
+    <string name="picker_empty_title">No apps found</string>
+    <string name="picker_empty_message">No launchable apps match your search.</string>
+
+    <string name="home_pending">Pending today</string>
+    <string name="home_completed">Completed today</string>
+    <string name="home_new_routine">New routine</string>
+    <string name="home_new_limit">New limit</string>
+    <string name="home_today_routines">Today\'s routines</string>
+    <string name="home_app_limits">App limits</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_no_routines_today">No routines scheduled for today.</string>
+    <string name="home_no_limits">No app limits configured.</string>
+
+    <!-- Phase 3: reminders, monitoring, permissions -->
+    <string name="overlay_header">Routine reminder</string>
+    <string name="overlay_schedule">%1$s · %2$s</string>
+    <string name="overlay_start_task">Start task</string>
+    <string name="overlay_remind_later">Remind later</string>
+    <string name="overlay_dismiss">Dismiss</string>
+
+    <string name="channel_monitoring">Routine monitoring</string>
+    <string name="channel_monitoring_desc">Shown while Focus Up watches for apps linked to your active routine.</string>
+    <string name="channel_alerts">Alerts</string>
+    <string name="notif_monitoring_title">Focus Up is watching for routine apps</string>
+    <string name="notif_monitoring_text">Reminders appear for your active routines and when an app reaches its daily limit.</string>
+    <string name="notif_blocked_title">Routine reminders are paused</string>
+    <string name="notif_blocked_text">Android blocked background start. Open Focus Up to resume reminders.</string>
+
+    <string name="settings_status_ready">Ready</string>
+    <string name="settings_status_ready_text">Reminders can appear while a routine is active.</string>
+    <string name="settings_status_running">Monitoring is running now</string>
+    <string name="settings_status_idle">Monitoring starts automatically when a routine with apps becomes active.</string>
+    <string name="settings_status_off">Reminders are OFF</string>
+    <string name="settings_status_off_text">Grant the required access below. Until then no reminder can appear.</string>
+    <string name="access_granted">Granted</string>
+    <string name="access_required">Required</string>
+    <string name="access_optional">Optional</string>
+    <string name="access_recommended">Recommended</string>
+    <string name="access_open_settings">Open settings</string>
+    <string name="access_allow">Allow</string>
+    <string name="access_usage_title">Usage access</string>
+    <string name="access_usage_text">Focus Up uses Android\'s usage-access feature to see which app is in the foreground, only to match it with the apps you linked to a routine. It is used only while a routine is active. Nothing leaves your device. In the next screen, find Focus Up and turn on \"Permit usage access\".</string>
+    <string name="access_overlay_title">Display over other apps</string>
+    <string name="access_overlay_text">Needed to show the floating reminder on top of the app you opened. In the next screen, find Focus Up and allow it.</string>
+    <string name="access_exact_title">Exact alarms</string>
+    <string name="access_exact_text">Lets routines start at the exact minute. Without it Android can delay the alarm by several minutes, so a short routine (for example 2 minutes) may be over before monitoring starts. Strongly recommended for short routines.</string>
+    <string name="access_notif_title">Notifications</string>
+    <string name="access_notif_text">Android shows a small ongoing notification while monitoring is active. Allow notifications to see it and to be told if Android pauses reminders.</string>
+    <string name="access_open_failed">Could not open the settings screen on this device.</string>
+
+    <string name="home_reminders_blocked_title">Reminders are off</string>
+    <string name="home_reminders_blocked_text">Your routines have apps selected, but required access is missing.</string>
+    <string name="home_reminders_blocked_action">Fix in Settings</string>
+
+    <string name="diag_title">Diagnostics log</string>
+    <string name="diag_text">Focus Up keeps a log of alarms, permissions, app detection and errors on this device. Share it if reminders do not appear.</string>
+    <string name="diag_share">Share log</string>
+    <string name="diag_clear">Clear log</string>
+    <string name="diag_empty">The log is empty.</string>
+
+    <string name="block_header">TIME TO FOCUS</string>
+    <string name="block_go_home">Go to home screen</string>
+    <string name="block_continue">Continue anyway</string>
+    <string name="block_continue_wait">Continue anyway (%1$d)</string>
+    <string name="block_remind_later">Remind me in 10 minutes</string>
+    <string name="field_block">Full-screen block</string>
+    <string name="field_block_help">Cover the app with a full-screen reminder instead of a small card. You can go home or snooze it for 10 minutes. Development builds also have a Continue anyway button. Focus Up never closes or controls the other app.</string>
+
+    <!-- Tasks -->
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_subtitle">Most important first</string>
+    <string name="tasks_add">Add task</string>
+    <string name="tasks_empty_title">No tasks yet</string>
+    <string name="tasks_empty_message">Add a task or note and it will show up here, most important first.</string>
+    <string name="task_new_title">New task</string>
+    <string name="task_edit_title">Edit task</string>
+    <string name="task_delete_title">Delete task?</string>
+    <string name="task_delete_message">\"%1$s\" will be permanently deleted.</string>
+    <string name="task_field_note">Note (optional)</string>
+    <string name="task_field_category">Category</string>
+    <string name="task_field_priority">Priority</string>
+    <string name="task_priority_option">%1$d</string>
+    <string name="task_priority_short">P%1$d</string>
+    <string name="task_priority_help">1 is the most important, 5 the least.</string>
+    <string name="category_work">Work</string>
+    <string name="category_study">Study</string>
+    <string name="category_health">Health</string>
+    <string name="category_personal">Personal</string>
+    <string name="category_home">Home</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_finance">Finance</string>
+    <string name="category_other">Other</string>
+    <string name="home_tasks">Tasks</string>
+    <string name="home_new_task">New task</string>
+    <string name="home_no_tasks">No pending tasks. Nice and clear.</string>
+    <string name="block_tasks_header">YOUR TASKS</string>
+    <string name="block_tasks_empty">No tasks yet. Add one in Focus Up.</string>
+    <string name="limit_block_header">DAILY LIMIT REACHED</string>
+    <string name="limit_block_title">%1$s is done for today</string>
+    <string name="limit_block_desc">You\'ve used %1$d of %2$d min today.</string>
+    <string name="limit_block_detail">Your limit resets at midnight.</string>
+    <string name="limit_warn_header">HEADS UP</string>
+    <string name="limit_warn_title">%1$s: %2$d of %3$d min used</string>
+    <string name="limit_warn_detail">You\'ve reached %1$d%% of today\'s limit. %2$d min left.</string>
+    <string name="limit_warn_ok">OK, got it</string>
+    <string name="limit_usage">%1$d of %2$d min used today</string>
+    <string name="limits_need_access">Limits need Usage access and Display over other apps. Until they are on, nothing is tracked or blocked.</string>
+    <string name="limits_need_access_action">Open Settings</string>
+</resources>
