@@ -386,7 +386,7 @@ class ReminderEngineTest {
         assertEquals("app switching does not end the cooldown", 1, presenter.reminders.size)
     }
 
-    @Test fun `limit exceeded - after the cooldown the overlay returns WITH a GIF while the limit is still exceeded`() = runTest {
+    @Test fun `limit exceeded - after the cooldown the overlay returns with Continue Anyway and still no GIF`() = runTest {
         limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
         startEngine(); open("com.tube")
         presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()
@@ -394,7 +394,7 @@ class ReminderEngineTest {
         assertNull(presenter.current)
         clock.now = clock.now.plusSeconds(2); tick()
         assertTrue(presenter.current is com.dailyflow.domain.model.Reminder.LimitExceeded)
-        assertEquals("GIF shown with it", 1, presenter.reactions.size)
+        assertTrue("second overlay has no GIF yet", presenter.reactions.isEmpty())
     }
 
     @Test fun `limit exceeded - no overlay after the cooldown once usage is below the limit`() = runTest {
@@ -406,28 +406,47 @@ class ReminderEngineTest {
         assertNull(presenter.current)
     }
 
-    @Test fun `limit exceeded - reopening the app after the free bypass shows the next GIF each time, looping through all nine`() = runTest {
-        limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
-        startEngine(); open("com.tube")
-        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()
-        clock.now = clock.now.plusSeconds(61)
-        repeat(11) {
-            open("com.launcher"); open("com.tube")
-            assertNotNull(presenter.current)
-            presenter.tap(ReminderAction.GO_HOME); runCurrent()
-        }
-        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1), presenter.reactions)
-    }
-
-    @Test fun `limit exceeded - a stray Continue tap on a GIF overlay is just another cooldown, never a second GIF`() = runTest {
-        limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
-        startEngine(); open("com.tube")
+    /** Plays stages 1-2: Continue, watch a minute, overlay returns. Leaves the second overlay on screen. */
+    private suspend fun TestScope.reachSecondOverlay() {
+        open("com.tube")
         presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()
         clock.now = clock.now.plusSeconds(61); tick()
-        assertEquals(1, presenter.reactions.size) // GIF overlay is up
-        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent() // only offered if the GIF failed to load
+        assertNotNull(presenter.current)
+    }
+
+    @Test fun `limit exceeded - Continue on the second overlay shows a GIF, keeps the overlay and drops the button`() = runTest {
+        limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
+        startEngine(); reachSecondOverlay()
+        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()
+        assertEquals(listOf(0), presenter.reactions)
+        assertNotNull("overlay stays up with the GIF", presenter.current)
+        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent() // impatient double tap
+        assertEquals("one GIF per tap", listOf(0), presenter.reactions)
+        assertNotNull(presenter.current)
+    }
+
+    @Test fun `limit exceeded - closing and reopening after the GIF always shows a GIF at once, looping through all nine`() = runTest {
+        limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
+        startEngine(); reachSecondOverlay()
+        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()      // GIF 0
+        repeat(10) {
+            presenter.tap(ReminderAction.GO_HOME); runCurrent()
+            open("com.launcher"); open("com.tube")                       // reopened immediately: no cooldown loophole
+            assertNotNull(presenter.current)
+        }
+        assertEquals((0..8).toList() + listOf(0, 1), presenter.reactions)
+    }
+
+    @Test fun `limit exceeded - a GIF that failed to load can be closed, with a cooldown so it does not loop`() = runTest {
+        limitRepo.limits.value = listOf(limit()); usage.millis["com.tube"] = minutes(70)
+        startEngine(); reachSecondOverlay()
+        presenter.tap(ReminderAction.CONTINUE_ANYWAY); runCurrent()
+        presenter.tap(ReminderAction.DISMISS); runCurrent()              // UI offers Continue only after a failed load
         assertNull(presenter.current)
-        assertEquals(1, presenter.reactions.size)
+        tick(); tick()
+        assertNull(presenter.current)
+        clock.now = clock.now.plusSeconds(61); tick()
+        assertNotNull(presenter.current)
     }
 
     @Test fun `limit exceeded - go home still leaves the app alone until reopened`() = runTest {

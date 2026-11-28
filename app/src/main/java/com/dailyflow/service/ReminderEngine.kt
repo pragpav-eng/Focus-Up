@@ -4,6 +4,7 @@ import com.dailyflow.domain.model.Reminder
 import com.dailyflow.domain.model.ReminderAction
 import com.dailyflow.domain.usecase.EvaluateLimitReminderUseCase
 import com.dailyflow.domain.usecase.EvaluateReminderUseCase
+import com.dailyflow.domain.usecase.ContinueOutcome
 import com.dailyflow.domain.usecase.LimitBypassUseCase
 import com.dailyflow.domain.usecase.RecordReminderUseCase
 import kotlinx.coroutines.CancellationException
@@ -65,6 +66,8 @@ class ReminderEngine @Inject constructor(
         // After "Go to home" / "Continue anyway" the app is still reported as foreground for a moment (or the user
         // chose to stay): leave it alone until the foreground app changes.
         var suppressedApp: String? = null
+        // The limit overlay that already switched to its GIF: further Continue taps on it are ignored (no double count).
+        var gifFor: Reminder? = null
 
         suspend fun nextReminder(app: String): Reminder? {
             val status = limits.status(app)
@@ -81,6 +84,7 @@ class ReminderEngine @Inject constructor(
                     DfLog.d(LogTags.ENGINE, "Removing ${s.describe()} (leftApp=$left expired=$over)")
                     presenter.hide()
                     shown = null
+                    gifFor = null
                 } else {
                     return
                 }
@@ -103,8 +107,11 @@ class ReminderEngine @Inject constructor(
                     is Reminder.ForRoutine -> record.shown(reminder.candidate)
                     is Reminder.LimitWarning -> limits.markWarned(reminder)
                     is Reminder.LimitExceeded -> {
-                        // Free bypass already used today: this overlay comes with a cat GIF and without Continue Anyway.
-                        if (bypass.freeBypassUsed(reminder.limit.packageName)) presenter.showReaction(bypass.nextReaction())
+                        // Both Continue chances used: this overlay comes with a cat GIF and without Continue Anyway.
+                        if (bypass.gifMode(reminder.limit.packageName)) {
+                            gifFor = reminder
+                            presenter.showReaction(bypass.nextReaction())
+                        }
                     }
                 }
             } else {
@@ -129,12 +136,17 @@ class ReminderEngine @Inject constructor(
                             val r = event.reminder
                             DfLog.i(LogTags.ENGINE, "User action ${event.action} on ${r.describe()}")
                             if (event.action == ReminderAction.CONTINUE_ANYWAY && r is Reminder.LimitExceeded) {
-                                // Starts the persisted 1-minute cooldown, so the block stays away even if the user
-                                // switches apps or the service restarts. `shown` is cleared at once, so a double tap is ignored.
-                                bypass.register(r.limit.packageName)
-                                presenter.hide()
-                                shown = null
+                                if (r != gifFor) {
+                                    when (val outcome = bypass.continueAnyway(r.limit.packageName)) {
+                                        // Persisted 1-minute cooldown: the block stays away even if the user switches apps
+                                        // or the service restarts. `shown` is cleared at once, so a double tap is ignored.
+                                        ContinueOutcome.Dismiss -> { presenter.hide(); shown = null }
+                                        is ContinueOutcome.ShowGif -> { gifFor = r; presenter.showReaction(outcome.index) }
+                                    }
+                                }
                             } else {
+                                // DISMISS on a limit only comes from a GIF that failed to load: close it, with a cooldown.
+                                if (r is Reminder.LimitExceeded && event.action == ReminderAction.DISMISS) bypass.dismissAfterFailure(r.limit.packageName)
                                 (r as? Reminder.ForRoutine)?.let { record.action(it.candidate, event.action) }
                                 // An exhausted limit is held back by its cooldown, not by "ignore this app until it changes".
                                 val leaveAlone = event.action == ReminderAction.GO_HOME ||
@@ -142,6 +154,7 @@ class ReminderEngine @Inject constructor(
                                 if (leaveAlone) suppressedApp = currentApp
                                 presenter.hide()
                                 shown = null
+                                gifFor = null
                             }
                         }
                     }

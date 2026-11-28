@@ -162,11 +162,13 @@ fun BlockOverlayContent(
                     }
                 }
                 Spacer(Modifier.height(Spacing.md))
-                // With a reaction GIF (free bypass already used) there is no Continue Anyway; only a failed GIF
+                // With a cat GIF on screen there is no Continue Anyway; only a failed GIF
                 // brings it back, so a broken download can never trap the user.
                 if (model.allowContinue && continueVisible(reaction)) {
                     Button(
-                        onClick = { onAction(if (model.limitBypass) ReminderAction.CONTINUE_ANYWAY else ReminderAction.DISMISS) },
+                        onClick = {
+                            onAction(if (model.limitBypass && reaction == null) ReminderAction.CONTINUE_ANYWAY else ReminderAction.DISMISS)
+                        },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ElectricViolet,

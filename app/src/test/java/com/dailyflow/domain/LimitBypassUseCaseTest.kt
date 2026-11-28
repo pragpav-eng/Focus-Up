@@ -1,5 +1,6 @@
 package com.dailyflow.domain
 
+import com.dailyflow.domain.usecase.ContinueOutcome
 import com.dailyflow.domain.usecase.LimitBypassUseCase
 import com.dailyflow.testing.FakeBypassRepository
 import com.dailyflow.testing.MutableClock
@@ -15,12 +16,18 @@ class LimitBypassUseCaseTest {
     private val repo = FakeBypassRepository()
     private fun useCase() = LimitBypassUseCase(repo, clock)
 
-    @Test fun `the free bypass is available once, then used up`() = runTest {
+    @Test fun `first Continue dismisses with a cooldown, second shows a GIF without a cooldown, later ones dismiss again`() = runTest {
         val u = useCase()
-        assertFalse(u.freeBypassUsed("a"))
-        u.register("a")
-        assertTrue(u.freeBypassUsed("a"))
-        assertFalse("other apps are unaffected", u.freeBypassUsed("b"))
+        assertFalse(u.gifMode("a"))
+        assertEquals(ContinueOutcome.Dismiss, u.continueAnyway("a"))
+        assertTrue(u.isCoolingDown("a"))
+        assertFalse("still before the GIF stage", u.gifMode("a"))
+
+        clock.now = clock.now.plusSeconds(61)
+        assertEquals(ContinueOutcome.ShowGif(0), u.continueAnyway("a"))
+        assertTrue("GIF stage reached", u.gifMode("a"))
+        assertFalse("no cooldown, so reopening cannot skip the GIF overlay", u.isCoolingDown("a"))
+        assertFalse("other apps unaffected", u.gifMode("b"))
     }
 
     @Test fun `GIFs loop in order through all nine and start over`() = runTest {
@@ -28,33 +35,31 @@ class LimitBypassUseCaseTest {
         assertEquals((0..8).toList() + (0..3).toList(), (1..13).map { u.nextReaction() })
     }
 
-    @Test fun `every bypass starts a one-minute cooldown`() = runTest {
+    @Test fun `a dismiss after a failed GIF starts a fresh one-minute cooldown`() = runTest {
         val u = useCase()
+        u.continueAnyway("a"); clock.now = clock.now.plusSeconds(61); u.continueAnyway("a")
         assertFalse(u.isCoolingDown("a"))
-        u.register("a")
+        u.dismissAfterFailure("a")
         assertTrue(u.isCoolingDown("a"))
-        clock.advanceMinutes(0); clock.now = clock.now.plusSeconds(59)
-        assertTrue(u.isCoolingDown("a"))
-        clock.now = clock.now.plusSeconds(2)
-        assertFalse(u.isCoolingDown("a"))
-        u.register("a")
-        assertTrue("a later bypass starts a fresh cooldown", u.isCoolingDown("a"))
-        assertFalse("other apps are unaffected", u.isCoolingDown("b"))
+        clock.now = clock.now.plusSeconds(59); assertTrue(u.isCoolingDown("a"))
+        clock.now = clock.now.plusSeconds(2); assertFalse(u.isCoolingDown("a"))
     }
 
     @Test fun `count, cooldown and loop position survive a restart (new use case over the same store)`() = runTest {
-        val first = useCase().also { it.register("a") }.nextReaction()
+        useCase().continueAnyway("a")
         val restarted = useCase()
         assertTrue("cooldown persisted", restarted.isCoolingDown("a"))
-        assertTrue("free bypass stays used", restarted.freeBypassUsed("a"))
-        assertEquals("loop continues where it left off", first + 1, restarted.nextReaction())
+        clock.now = clock.now.plusSeconds(61)
+        assertEquals("count persisted: second tap is the GIF stage", ContinueOutcome.ShowGif(0), restarted.continueAnyway("a"))
+        assertEquals("loop continues where it left off", 1, useCase().nextReaction())
     }
 
     @Test fun `bypass count and cooldown reset the next day`() = runTest {
         val u = useCase()
-        u.register("a")
+        u.continueAnyway("a"); clock.now = clock.now.plusSeconds(61); u.continueAnyway("a")
+        assertTrue(u.gifMode("a"))
         clock.now = at("2026-11-27T00:05:00Z")
-        assertFalse(u.isCoolingDown("a"))
-        assertFalse("free bypass is available again", u.freeBypassUsed("a"))
+        assertFalse(u.gifMode("a"))
+        assertEquals("stage 1 again", ContinueOutcome.Dismiss, u.continueAnyway("a"))
     }
 }
